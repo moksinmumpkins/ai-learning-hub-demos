@@ -55,6 +55,7 @@ p{margin:0 0 10px}
 <div class="row"><label for="lr">Step size (learning rate)<small>How far it moves each step. Set by a person before training</small></label><input type="range" id="lr" min="0.05" max="1.1" step="0.05" value="0.25"><span id="lrv"></span></div>
 <div class="row"><label for="w0">Starting guess for w<small>The model's first guess, in $ per km</small></label><input type="range" id="w0" min="-1" max="6.5" step="0.5" value="0"><span id="w0v"></span></div>
 
+<p style="font-size:13px;color:#555;margin:14px 0 0">Hover over (or tap) the chart to read the exact guess, loss and slope at any point.</p>
 <svg id="g" viewBox="0 0 680 340" width="100%" style="display:block;margin:8px 0" role="img" aria-label="Loss curve with gradient descent steps"></svg>
 <div class="cards">
 <div class="m"><p>Model's guess, w</p><b id="mw"></b></div>
@@ -81,6 +82,7 @@ const tries=[
 const box=document.getElementById('tries'),note=document.getElementById('note');
 let active=-1;
 tries.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t.t;b.addEventListener('click',()=>{lr_.value=t.lr;st_.value=t.st;w0_.value=t.w0;active=i;draw()});box.appendChild(b)});
+let lastWs=[],hx=null;
 function draw(){
 const lr=+lr_.value,n=+st_.value,w0=+w0_.value;
 document.getElementById('lrv').textContent=f(lr);document.getElementById('stv').textContent=n;document.getElementById('w0v').textContent=money(w0);
@@ -96,13 +98,13 @@ el('text',{x:(X0+X1)/2,y:Y0+38,'font-size':13,'text-anchor':'middle',fill:mute},
 el('text',{x:16,y:(Y0+Y1)/2,'font-size':13,'text-anchor':'middle',fill:mute,transform:'rotate(-90 16 '+((Y0+Y1)/2)+')'},'loss: how wrong it is');
 let d='';for(let i=0;i<=240;i++){const w=wmin+i/240*(wmax-wmin);if(L(w)>emax+2)continue;d+=(d?'L':'M')+sx(w)+' '+sy(L(w))}
 el('path',{d:d,fill:'none',stroke:ink,'stroke-width':2});
-const ws=[w0];for(let i=0;i<n;i++)ws.push(ws[i]-lr*S(ws[i]));
+const ws=[w0];for(let i=0;i<n;i++)ws.push(ws[i]-lr*S(ws[i]));lastWs=ws;
 for(let i=0;i<ws.length-1;i++){const a=ws[i],b=ws[i+1];if(Math.abs(b)>50)break;
 el('line',{x1:sx(Math.max(wmin,Math.min(wmax,a))),y1:sy(L(a)),x2:sx(Math.max(wmin,Math.min(wmax,b))),y2:sy(L(b)),stroke:blue,'stroke-width':1.5,'stroke-dasharray':'4 3'})}
 ws.forEach((w,i)=>{if(w<wmin||w>wmax)return;el('circle',{cx:sx(w),cy:sy(L(w)),r:i===ws.length-1?8:4,fill:i===ws.length-1?blue:'#A0A0A0'})});
 el('circle',{cx:sx(3),cy:sy(0),r:5,fill:ink});
 el('text',{x:sx(3),y:sy(0)+22,'font-size':12,'text-anchor':'middle',fill:ink,class:'halo'},'');
-el('text',{x:sx(3)+10,y:sy(0)-10,'font-size':12,'text-anchor':'start',fill:ink,class:'halo'},'goal: $3 per km, loss 0');
+el('line',{x1:sx(3)+6,y1:sy(0)-3,x2:sx(4.55),y2:sy(1.1),stroke:'#8A8A8A'});el('text',{x:sx(4.6),y:sy(1.1)+4,'font-size':12,'text-anchor':'start',fill:ink,class:'halo'},'goal: $3 per km, loss 0');
 const w=ws[ws.length-1],s=S(w);
 if(w>=wmin&&w<=wmax){
 const px=sx(w),py=sy(L(w));let ly=py-50;if(ly<Y1+12)ly=Y1+12;if(ly>Y0-80)ly=Y0-80;
@@ -118,7 +120,31 @@ document.getElementById('me').textContent=L(w)>9999?'huge':f(L(w));
 let v;if(lr>1)v='Overshooting: getting worse';else if(lr===1)v='Bouncing side to side';else if(Math.abs(w-3)<0.05)v='Found it: $3 per km';else if(n===0)v='Not started yet';else if(lr>0.5)v='Zig-zagging in';else v='Getting closer';
 const mv=document.getElementById('mv');mv.textContent=v;mv.style.color=lr>1?'#B42318':'#111111';
 }
-[lr_,st_,w0_].forEach(e=>e.addEventListener('input',draw));draw();
+
+function hover(){
+const old=svg.querySelector('#hv');if(old)old.remove();
+if(hx===null||hx<X0||hx>X1)return;
+const g=document.createElementNS(NS,'g');g.id='hv';g.setAttribute('pointer-events','none');svg.appendChild(g);
+const add=(t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;g.appendChild(e);return e};
+let w=wmin+(hx-X0)/(X1-X0)*(wmax-wmin),lab='';
+let best=-1,bd=14;lastWs.forEach((p,i)=>{if(p<wmin||p>wmax)return;const d=Math.abs(sx(p)-hx);if(d<bd){bd=d;best=i}});
+if(best>=0){w=lastWs[best];lab=best===0?'start':'step '+best}
+else if(Math.abs(sx(3)-hx)<10){w=3;lab='goal'}
+const e=L(w),px=sx(w),py=sy(e),inPlot=e<=emax;
+add('line',{x1:px,y1:Y1,x2:px,y2:Y0,stroke:'#8A8A8A','stroke-width':1,'stroke-dasharray':'2 3'});
+if(inPlot){add('line',{x1:X0,y1:py,x2:px,y2:py,stroke:'#8A8A8A','stroke-width':1,'stroke-dasharray':'2 3'});add('circle',{cx:px,cy:py,r:5,fill:'#fff',stroke:'#14213D','stroke-width':2})}
+const lines=[(lab?lab+': ':'')+'w = '+money(w)+' per km','loss = '+(e>999?'huge':f(e))+'   slope = '+f(S(w))];
+const bw=Math.max(...lines.map(t=>t.length))*6.6+18,bh=42;
+let bx=px+12,by=(inPlot?py:Y1+20)-bh-10;if(bx+bw>X1+30)bx=px-12-bw;if(by<4)by=(inPlot?py:Y1)+12;
+add('rect',{x:bx,y:by,width:bw,height:bh,rx:6,fill:'#14213D'});
+lines.forEach((t,i)=>add('text',{x:bx+9,y:by+17+i*16,'font-size':12,fill:'#ffffff'},t));
+}
+function pt(ev){const r=svg.getBoundingClientRect();return (ev.clientX-r.left)/r.width*680}
+svg.addEventListener('pointermove',ev=>{hx=pt(ev);hover()});
+svg.addEventListener('pointerdown',ev=>{hx=pt(ev);hover()});
+svg.addEventListener('pointerleave',()=>{hx=null;hover()});
+svg.style.cursor='crosshair';svg.style.touchAction='pan-y';
+[lr_,st_,w0_].forEach(e=>e.addEventListener('input',()=>{draw();hover()}));draw();
 }
 </script>
 </body>
