@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gradient descent slider (AI Learning Hub, lesson 1.3)</title>
+<style>
+:root{--ink:#111111;--mute:#555555;--line:#D9D9D9;--blue:#2F5BEA;--navy:#14213D;--tint:#F3F5FB;--red:#B42318}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#ffffff;color:var(--ink);font:16px/1.55 Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:20px max(4vw,16px) 32px;max-width:1000px}
+h1{font-size:26px;line-height:1.15;margin:0 0 6px;color:var(--navy)}
+h2{font-size:18px;margin:28px 0 10px;color:var(--navy)}
+p{margin:0 0 10px}
+.lead{color:var(--mute);margin-bottom:18px}
+.setup{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card b.k{display:block;color:var(--blue);font-size:13px;margin-bottom:2px}
+.card p{margin:0;font-size:15px}
+.who{font-size:12px;color:var(--mute);margin-top:6px!important}
+.tries{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.tries button{font:inherit;font-size:14px;border:1px solid var(--blue);background:#fff;color:var(--blue);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
+.tries button.on{background:var(--blue);color:#fff}
+.note{background:var(--tint);border-radius:10px;padding:12px 16px;font-size:15px;margin:0 0 14px;min-height:48px}
+.row{display:flex;align-items:center;gap:12px;margin:0 0 8px;flex-wrap:wrap}
+.row label{font-size:14px;min-width:250px;flex:0 1 250px}
+.row label small{display:block;color:var(--mute);font-size:12px}
+.row input{flex:1 1 200px;accent-color:var(--blue)}
+.row span{font-size:15px;font-weight:600;min-width:52px;text-align:right}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:6px}
+.m{background:var(--tint);border-radius:8px;padding:10px 12px}
+.m p{margin:0;font-size:12px;color:var(--mute)}
+.m b{font-size:18px}
+.halo{paint-order:stroke;stroke:#ffffff;stroke-width:5px;stroke-linejoin:round}
+@media (max-width:640px){.setup{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.row label{flex-basis:100%}}
+</style>
+</head>
+<body>
+<h1>Gradient descent: how a model finds the right number</h1>
+<p class="lead">A model learns by guessing a number, seeing how wrong it is, and nudging the number to be less wrong. This page lets you watch that happen with one number.</p>
+
+<h2>1. The setup, in plain words</h2>
+<div class="setup">
+<div class="card"><b class="k">The model</b><p>A tiny model that predicts taxi fares: <strong>fare = w × kilometres</strong>.</p></div>
+<div class="card"><b class="k">w, the weight</b><p>The one number the model can change: its guess at the <strong>price per kilometre</strong>. It starts with a bad guess, $0 per km.</p><p class="who">Changed by the machine, step by step.</p></div>
+<div class="card"><b class="k">The right answer</b><p>Real fares in the data are <strong>$3 per km</strong>. The model is never told this; it can only compare its fares with the real ones.</p><p class="who">Comes from the training data.</p></div>
+<div class="card"><b class="k">Loss, the error score</b><p>How wrong the model's fare is for a 1 km trip, squared: <strong>loss = (w − 3)²</strong>. Guess $0 and you are $3 off, so the loss is 9. Guess $3 and the loss is 0.</p><p class="who">Worked out by the machine. Squared so too high and too low both count as wrong.</p></div>
+</div>
+<p style="margin-top:12px"><strong>The goal:</strong> find the w with the lowest loss. The model can't see the whole curve. At each step it only feels the <strong>slope</strong> where it stands (which way is downhill, and how steep), then steps downhill. That's gradient descent.</p>
+
+<h2>2. Try these, in order</h2>
+<div class="tries" id="tries"></div>
+<div class="note" id="note"></div>
+
+<div class="row"><label for="st">Steps taken<small>How many guess-and-nudge rounds the machine has done</small></label><input type="range" id="st" min="0" max="12" step="1" value="0"><span id="stv"></span></div>
+<div class="row"><label for="lr">Step size (learning rate)<small>How far it moves each step. Set by a person before training</small></label><input type="range" id="lr" min="0.05" max="1.1" step="0.05" value="0.25"><span id="lrv"></span></div>
+<div class="row"><label for="w0">Starting guess for w<small>The model's first guess, in $ per km</small></label><input type="range" id="w0" min="-1" max="6.5" step="0.5" value="0"><span id="w0v"></span></div>
+
+<svg id="g" viewBox="0 0 680 340" width="100%" style="display:block;margin:8px 0" role="img" aria-label="Loss curve with gradient descent steps"></svg>
+<div class="cards">
+<div class="m"><p>Model's guess, w</p><b id="mw"></b></div>
+<div class="m"><p>Its fare for 1 km vs the real $3</p><b id="mf"></b></div>
+<div class="m"><p>Loss (error score)</p><b id="me"></b></div>
+<div class="m"><p>What's happening</p><b id="mv" style="font-size:14px"></b></div>
+</div>
+
+<script>
+{
+const svg=document.getElementById('g'),NS='http://www.w3.org/2000/svg';
+const X0=60,X1=640,Y0=290,Y1=24,wmin=-1,wmax=7,emax=16;
+const sx=w=>X0+(w-wmin)/(wmax-wmin)*(X1-X0),sy=e=>Y0-Math.min(e,emax)/emax*(Y0-Y1);
+const L=w=>(w-3)**2,S=w=>2*(w-3);
+const lr_=document.getElementById('lr'),st_=document.getElementById('st'),w0_=document.getElementById('w0');
+const f=(n,d=2)=>(Math.round(n*10**d)/10**d).toString();
+const money=n=>(n<0?'−$':'$')+Math.abs(Math.round(n*100)/100).toFixed(2);
+function el(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;svg.appendChild(e);return e}
+const tries=[
+{t:'1. Watch it learn',lr:0.25,st:6,w0:0,n:'Starting from a guess of $0 per km (loss 9), each step moves the guess closer to $3. Big steps while the slope is steep, tiny steps near the bottom. Drag "Steps taken" back to 0 and forward again to replay it.'},
+{t:'2. Step size too small',lr:0.05,st:6,w0:0,n:'Same 6 steps, but tiny step size. It is still a long way from $3. Training would work, but take far longer. That costs time and money on a real model.'},
+{t:'3. Step size too big',lr:1.05,st:6,w0:0,n:'Each step jumps right over the bottom and lands higher up the other side. The loss gets worse, not better. On a real model this is training "blowing up". This is why people choose the step size carefully.'},
+{t:'4. Start on the other side',lr:0.25,st:6,w0:6,n:'Start with a guess that is too high ($6 per km). The slope now points the other way, so the model walks left. It finds $3 from either side because it only follows the slope.'}];
+const box=document.getElementById('tries'),note=document.getElementById('note');
+let active=-1;
+tries.forEach((t,i)=>{const b=document.createElement('button');b.textContent=t.t;b.addEventListener('click',()=>{lr_.value=t.lr;st_.value=t.st;w0_.value=t.w0;active=i;draw()});box.appendChild(b)});
+function draw(){
+const lr=+lr_.value,n=+st_.value,w0=+w0_.value;
+document.getElementById('lrv').textContent=f(lr);document.getElementById('stv').textContent=n;document.getElementById('w0v').textContent=money(w0);
+[...box.children].forEach((b,i)=>b.classList.toggle('on',i===active));
+const t=tries[active];
+note.textContent=(t&&lr===t.lr&&n===t.st&&w0===t.w0)?t.n:(active<0?'Start with button 1. Each button sets the sliders for you and says what to notice.':'You\'ve moved a slider yourself. Watch where the blue dot goes, or press a button to reset.');
+svg.innerHTML='';
+const ink='#111111',mute='#555555',blue='#2F5BEA';
+el('line',{x1:X0,y1:Y0,x2:X1,y2:Y0,stroke:'#C9C9C9'});el('line',{x1:X0,y1:Y0,x2:X0,y2:Y1,stroke:'#C9C9C9'});
+for(let w=-1;w<=7;w++)el('text',{x:sx(w),y:Y0+17,'font-size':12,'text-anchor':'middle',fill:mute},(w<0?'−$':'$')+Math.abs(w));
+for(let e=0;e<=16;e+=4)el('text',{x:X0-8,y:sy(e)+4,'font-size':12,'text-anchor':'end',fill:mute},e);
+el('text',{x:(X0+X1)/2,y:Y0+38,'font-size':13,'text-anchor':'middle',fill:mute},'w: the model\'s guess, in $ per km');
+el('text',{x:16,y:(Y0+Y1)/2,'font-size':13,'text-anchor':'middle',fill:mute,transform:'rotate(-90 16 '+((Y0+Y1)/2)+')'},'loss: how wrong it is');
+let d='';for(let i=0;i<=240;i++){const w=wmin+i/240*(wmax-wmin);if(L(w)>emax+2)continue;d+=(d?'L':'M')+sx(w)+' '+sy(L(w))}
+el('path',{d:d,fill:'none',stroke:ink,'stroke-width':2});
+const ws=[w0];for(let i=0;i<n;i++)ws.push(ws[i]-lr*S(ws[i]));
+for(let i=0;i<ws.length-1;i++){const a=ws[i],b=ws[i+1];if(Math.abs(b)>50)break;
+el('line',{x1:sx(Math.max(wmin,Math.min(wmax,a))),y1:sy(L(a)),x2:sx(Math.max(wmin,Math.min(wmax,b))),y2:sy(L(b)),stroke:blue,'stroke-width':1.5,'stroke-dasharray':'4 3'})}
+ws.forEach((w,i)=>{if(w<wmin||w>wmax)return;el('circle',{cx:sx(w),cy:sy(L(w)),r:i===ws.length-1?8:4,fill:i===ws.length-1?blue:'#A0A0A0'})});
+el('circle',{cx:sx(3),cy:sy(0),r:5,fill:ink});
+el('text',{x:sx(3),y:sy(0)+22,'font-size':12,'text-anchor':'middle',fill:ink,class:'halo'},'');
+el('text',{x:sx(3)+10,y:sy(0)-10,'font-size':12,'text-anchor':'start',fill:ink,class:'halo'},'goal: $3 per km, loss 0');
+const w=ws[ws.length-1],s=S(w);
+if(w>=wmin&&w<=wmax){
+const px=sx(w),py=sy(L(w));let ly=py-50;if(ly<Y1+12)ly=Y1+12;if(ly>Y0-80)ly=Y0-80;
+const inside=w<3,lx=inside?px+16:px-16;
+el('line',{x1:px,y1:py-9,x2:lx,y2:ly+4,stroke:blue});
+el('text',{x:lx,y:ly,'font-size':13,'font-weight':600,'text-anchor':inside?'start':'end',fill:blue,class:'halo'},n===0?'start: guess '+money(w)+' per km':'after step '+n+': guess '+money(w));
+el('text',{x:lx,y:ly+17,'font-size':12,'text-anchor':inside?'start':'end',fill:blue,class:'halo'},'loss '+(L(w)>999?'huge':f(L(w)))+(Math.abs(s)<0.05?', ground is flat':', downhill is to the '+(s<0?'right':'left')));
+}else{el('text',{x:(X0+X1)/2,y:Y1+14,'font-size':13,'text-anchor':'middle',fill:'#B42318'},'The guess has jumped off the chart: the step size is far too big')}
+const off=Math.abs(w)>999;
+document.getElementById('mw').textContent=off?'off the chart':money(w)+'/km';
+document.getElementById('mf').textContent=off?'way off':money(w)+' vs $3.00';
+document.getElementById('me').textContent=L(w)>9999?'huge':f(L(w));
+let v;if(lr>1)v='Overshooting: getting worse';else if(lr===1)v='Bouncing side to side';else if(Math.abs(w-3)<0.05)v='Found it: $3 per km';else if(n===0)v='Not started yet';else if(lr>0.5)v='Zig-zagging in';else v='Getting closer';
+const mv=document.getElementById('mv');mv.textContent=v;mv.style.color=lr>1?'#B42318':'#111111';
+}
+[lr_,st_,w0_].forEach(e=>e.addEventListener('input',draw));draw();
+}
+</script>
+</body>
+</html>
