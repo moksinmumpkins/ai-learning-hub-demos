@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How many qubits to break RSA-2048? (Security Learning Hub, lesson 2.3)</title>
+<style>
+:root{--ink:#111;--mute:#4A5568;--line:#D9DFEA;--blue:#1F4FD8;--navy:#0B1F4B;--tint:#EEF2FA;--red:#B42318}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:20px max(4vw,16px) 32px;max-width:1000px}
+h1{font-size:26px;line-height:1.15;margin:0 0 6px;color:var(--navy)}
+h2{font-size:18px;margin:24px 0 8px;color:var(--navy)}
+.lead{color:var(--mute);margin:0 0 14px}
+.read{background:var(--tint);border-radius:10px;padding:12px 16px;font-size:15px;min-height:70px;margin:8px 0 14px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid var(--line);text-align:left;padding:8px 6px;vertical-align:top}
+th{color:var(--navy)}
+.small{font-size:13px;color:var(--mute)}
+</style>
+</head>
+<body>
+<h1>How many qubits would it take to break RSA-2048?</h1>
+<p class="lead">RSA-2048 protects much of today's internet. Nobody has broken it. But each new research paper shrinks the size of the quantum computer that could. Each dot is one published estimate. The vertical scale is logarithmic: each gridline is 10 times the one below.</p>
+<p class="small"><strong>Hover over (or tap) the chart</strong> to read the exact year and qubit estimate at any point.</p>
+<svg id="g" viewBox="0 0 760 420" width="100%" role="img" aria-label="Published estimates of qubits needed to break RSA-2048, 2012 to 2026, falling from about one billion to about 23,000"></svg>
+<div class="read" id="read">Hover over the chart to see the numbers.</div>
+<h2>The estimates, and who produced each number</h2>
+<table>
+<tr><th>When</th><th>Estimated qubits (from the paper's authors)</th><th>Who</th><th>Caveat</th></tr>
+<tr><td>2012</td><td>about 1,000,000,000</td><td>Earlier research, as summarised by Google Quantum AI</td><td>Older error-correction methods</td></tr>
+<tr><td>2019</td><td>20,000,000 (about 8 hours)</td><td>Craig Gidney and Martin Ekerå</td><td>The figure governments planned around for years</td></tr>
+<tr><td>May 2025</td><td>under 1,000,000 (under a week)</td><td>Craig Gidney, Google Quantum AI</td><td>Same hardware assumptions as 2019, smarter algorithm</td></tr>
+<tr><td>Feb 2026</td><td>under 100,000</td><td>Iceberg Quantum ("Pinnacle" architecture)</td><td>Different error-correcting codes; assumptions not yet proven at scale and disputed by some</td></tr>
+<tr><td>Oct 2026</td><td>22,593 (about 3.14 days)</td><td>Alice &amp; Bob</td><td>Counts "cat qubits", a different kind of qubit, so not directly comparable</td></tr>
+</table>
+<p class="small" style="margin-top:12px">These are theoretical resource estimates, not demonstrations. No machine this capable exists yet. The point for planning: the target keeps moving closer, which is why ASD says to stop using RSA and elliptic-curve cryptography by the end of 2030.</p>
+<p class="small">Sources: Google Security blog "Tracking the cost of quantum factoring" (2025); The Quantum Insider (Apr and Oct 2026); PostQuantum.com (Jun 2026 update); Alice &amp; Bob press release via HPCwire (29 Oct 2026).</p>
+<script>
+{
+const svg=document.getElementById('g'),NS='http://www.w3.org/2000/svg';
+const pts=[{x:2012,y:1e9,l:'2012: about 1 billion qubits'},{x:2019,y:2e7,l:'2019: 20 million qubits (Gidney and Ekerå)'},{x:2025.4,y:1e6,l:'May 2025: under 1 million qubits (Gidney)'},{x:2026.1,y:1e5,l:'Feb 2026: under 100,000 qubits (Iceberg Quantum, disputed)'},{x:2026.8,y:22593,l:'Oct 2026: 22,593 cat qubits (Alice & Bob, different qubit type)'}];
+const X0=130,X1=740,Y0=370,Y1=20,xmin=2011,xmax=2031.5,lmin=4,lmax=9.5;
+const sx=x=>X0+(x-xmin)/(xmax-xmin)*(X1-X0),sy=y=>Y0-(Math.log10(y)-lmin)/(lmax-lmin)*(Y0-Y1);
+function el(t,a,txt){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!==undefined)e.textContent=txt;svg.appendChild(e);return e}
+const fmt=n=>Math.round(n).toLocaleString('en-AU');
+for(let p=4;p<=9;p++){el('line',{x1:X0,x2:X1,y1:sy(10**p),y2:sy(10**p),stroke:'#E3E8F2'});el('text',{x:X0-8,y:sy(10**p)+4,'text-anchor':'end','font-size':12,fill:'#4A5568'},['10 thousand','100 thousand','1 million','10 million','100 million','1 billion'][p-4])}
+for(let yr=2012;yr<=2030;yr+=3){el('line',{x1:sx(yr),x2:sx(yr),y1:Y0,y2:Y0+5,stroke:'#4A5568'});el('text',{x:sx(yr),y:Y0+20,'text-anchor':'middle','font-size':12,fill:'#4A5568'},yr)}
+el('line',{x1:X0,x2:X1,y1:Y0,y2:Y0,stroke:'#4A5568'});el('line',{x1:X0,x2:X0,y1:Y0,y2:Y1,stroke:'#4A5568'});
+el('text',{x:(X0+X1)/2,y:Y0+42,'text-anchor':'middle','font-size':13,fill:'#0B1F4B'},'Year the estimate was published');
+el('text',{x:16,y:(Y0+Y1)/2,'text-anchor':'middle','font-size':13,fill:'#0B1F4B',transform:`rotate(-90 16 ${(Y0+Y1)/2})`},'Qubits needed (log scale)');
+el('polyline',{points:pts.map(p=>sx(p.x)+','+sy(p.y)).join(' '),fill:'none',stroke:'#1F4FD8','stroke-width':3});
+pts.forEach(p=>el('circle',{cx:sx(p.x),cy:sy(p.y),r:7,fill:'#0B1F4B'}));
+el('line',{x1:sx(2030),x2:sx(2030),y1:Y0,y2:Y1,stroke:'#B42318','stroke-dasharray':'6 5'});
+const vl=el('line',{x1:0,x2:0,y1:Y0,y2:Y1,stroke:'#0B1F4B','stroke-width':1,opacity:0});
+const dot=el('circle',{r:6,fill:'#fff',stroke:'#B42318','stroke-width':3,opacity:0});
+const read=document.getElementById('read');
+function interp(x){if(x<=pts[0].x)return pts[0].y;for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];if(x<=b.x){const t=(x-a.x)/(b.x-a.x);return 10**(Math.log10(a.y)+t*(Math.log10(b.y)-Math.log10(a.y)))}}return pts[pts.length-1].y}
+function move(evt){const r=svg.getBoundingClientRect(),cx=(evt.touches?evt.touches[0].clientX:evt.clientX),px=(cx-r.left)/r.width*760;const x=Math.max(xmin,Math.min(xmax,xmin+(px-X0)/(X1-X0)*(xmax-xmin)));
+ const near=pts.reduce((b,p)=>Math.abs(p.x-x)<Math.abs(b.x-x)?p:b);
+ vl.setAttribute('x1',sx(x));vl.setAttribute('x2',sx(x));vl.setAttribute('opacity',.4);
+ if(x>pts[pts.length-1].x){dot.setAttribute('opacity',0);read.innerHTML='<b>Year '+x.toFixed(1)+'</b>: beyond the latest published estimate. The red dashed line is the end of 2030, ASD\'s deadline to stop using RSA and elliptic-curve cryptography.';return}
+ const y=interp(x);dot.setAttribute('cx',sx(x));dot.setAttribute('cy',sy(y));dot.setAttribute('opacity',1);
+ read.innerHTML='<b>Year '+x.toFixed(1)+'</b>: the trend line is at about <b>'+fmt(y)+' qubits</b> (drawn between published estimates; a guide, not a forecast).<br>Nearest published estimate: <b>'+near.l+'</b>.'}
+svg.addEventListener('mousemove',move);svg.addEventListener('touchmove',move,{passive:true});svg.addEventListener('touchstart',move,{passive:true});
+el('text',{x:sx(2030)-6,y:Y1+14,'text-anchor':'end','font-size':12,fill:'#B42318'},'ASD deadline: end of 2030');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Toy RSA: lock, unlock and break it (Security Learning Hub, lesson 2.1)</title>
+<style>
+:root{--ink:#111;--mute:#4A5568;--line:#D9DFEA;--blue:#1F4FD8;--navy:#0B1F4B;--tint:#EEF2FA;--red:#B42318;--green:#1E7B4A}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:16px/1.55 Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;padding:20px max(4vw,16px) 32px;max-width:1000px}
+h1{font-size:26px;line-height:1.15;margin:0 0 6px;color:var(--navy)}
+h2{font-size:18px;margin:24px 0 8px;color:var(--navy)}
+.lead{color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.card b.k{display:block;color:var(--blue);font-size:13px}
+.card .v{font-size:22px;font-weight:700;color:var(--navy);word-break:break-all}
+.who{font-size:12px;color:var(--mute);margin:4px 0 0}
+select,input{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px}
+.row{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.note{background:var(--tint);border-radius:10px;padding:12px 16px;margin:10px 0}
+button{font:inherit;border:1px solid var(--blue);background:var(--blue);color:#fff;border-radius:8px;padding:8px 14px;cursor:pointer}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}th{color:var(--navy)}
+@media(max-width:640px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>Toy RSA: make a key pair, lock a message, then try to break it</h1>
+<p class="lead">Real RSA uses numbers with over 600 digits. Here we use tiny ones so you can see every step. The maths is exactly the same.</p>
+<h2>1. Sim makes a key pair (Sim's computer does this)</h2>
+<div class="row"><label>Secret prime p <select id="p"></select></label><label>Secret prime q <select id="q"></select></label></div>
+<div class="grid">
+<div class="card"><b class="k">n = p × q</b><div class="v" id="n"></div><p class="who">Public. Part of the open padlock.</p></div>
+<div class="card"><b class="k">e (public exponent)</b><div class="v" id="e"></div><p class="who">Public. Chosen by Sim's computer; 65,537 in real life.</p></div>
+<div class="card"><b class="k">d (private key)</b><div class="v" id="d"></div><p class="who">Secret. Worked out from p and q. Only Sim knows it.</p></div>
+</div>
+<h2>2. A customer locks a message with Sim's public key</h2>
+<div class="row"><label>Message as a number (smaller than n) <input id="m" type="number" min="0" value="42" style="width:120px"></label></div>
+<div class="grid">
+<div class="card"><b class="k">Locked: c = m<sup>e</sup> mod n</b><div class="v" id="c"></div><p class="who">Calculated by the customer's computer. This is what travels.</p></div>
+<div class="card"><b class="k">Unlocked: c<sup>d</sup> mod n</b><div class="v" id="u"></div><p class="who">Calculated by Sim's computer with the private key d.</p></div>
+<div class="card"><b class="k">Did it work?</b><div class="v" id="ok"></div><p class="who">Checked by this page.</p></div>
+</div>
+<h2>3. An attacker tries to break it</h2>
+<p>The attacker sees only n and e. If they can split n back into p and q, they can work out d. The simplest method: try dividing n by 2, 3, 5, 7... until one fits.</p>
+<button id="brk">Try to factor n</button>
+<div class="note" id="att">Press the button.</div>
+<h2>4. Why this is safe with real numbers, until a quantum computer</h2>
+<table><tr><th>Digits in n</th><th>Trial divisions needed (about √n, worked out by the maths)</th><th>At a billion billion tries a second</th></tr>
+<tr><td>4 (this page)</td><td>about 100</td><td>instant</td></tr>
+<tr><td>20</td><td>about 10<sup>10</sup></td><td>instant</td></tr>
+<tr><td>100</td><td>about 10<sup>50</sup></td><td>far longer than the age of the universe</td></tr>
+<tr><td>617 (RSA-2048)</td><td>about 10<sup>308</sup></td><td>impossible</td></tr></table>
+<p class="note">Smarter classical methods than trial division exist, but they still cannot touch RSA-2048. <b>Shor's algorithm</b> (1994), run on a large enough quantum computer, finds p and q in hours to days. That is the whole post-quantum problem in one sentence. Lesson 2.3 explains it.</p>
+<script>
+{
+const primes=[11,13,17,19,23,29,31,37,41,43,47,53,59,61,67,71,73,79,83,89,97];
+const P=document.getElementById('p'),Q=document.getElementById('q');
+primes.forEach((x,i)=>{P.add(new Option(x,x,false,x===61));Q.add(new Option(x,x,false,x===53))});
+const g=(a,b)=>b?g(b,a%b):a;
+function modpow(b,e,m){let r=1n;b=BigInt(b)%BigInt(m);e=BigInt(e);m=BigInt(m);while(e>0n){if(e&1n)r=r*b%m;b=b*b%m;e>>=1n}return r}
+function inv(a,m){let [t,nt,r,nr]=[0n,1n,BigInt(m),BigInt(a)];while(nr){const q=r/nr;[t,nt]=[nt,t-q*nt];[r,nr]=[nr,r-q*nr]}return ((t%BigInt(m))+BigInt(m))%BigInt(m)}
+let n,e,d;
+function upd(){const p=+P.value,q=+Q.value;if(p===q){Q.selectedIndex=(Q.selectedIndex+1)%primes.length;return upd()}
+n=p*q;const phi=(p-1)*(q-1);e=[17,7,5,3,11,13,19,23].find(x=>g(x,phi)===1);d=inv(e,phi);
+document.getElementById('n').textContent=n;document.getElementById('e').textContent=e;document.getElementById('d').textContent=d;
+const M=document.getElementById('m');M.max=n-1;let m=Math.max(0,Math.min(n-1,+M.value||0));
+const c=modpow(m,e,n),u=modpow(c,d,n);
+document.getElementById('c').textContent=c;document.getElementById('u').textContent=u;
+document.getElementById('ok').textContent=(Number(u)===m)?'Yes: '+u+' = '+m:'No';
+document.getElementById('att').textContent='Press the button.'}
+[P,Q,document.getElementById('m')].forEach(x=>x.addEventListener('input',upd));
+document.getElementById('brk').onclick=()=>{let tries=0,f=0;for(let k=2;k*k<=n;k++){tries++;if(n%k===0){f=k;break}}
+const pp=f,qq=n/f;document.getElementById('att').innerHTML='Found it after <b>'+tries+' tries</b>: n = '+n+' = '+pp+' × '+qq+'. From p and q the attacker can now work out the private key d = '+d+' and read every message. With tiny numbers this takes no time at all.'};
+upd();
+}
+</script>
+</body>
+</html>
