@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four ways to reach a server that is not on the internet</title>
+<style>
+:root{--navy:#0B1F4B;--royal:#1F4FD8;--grey:#4A5568;--light:#EEF2FA;--pale:#F7F9FD;--red:#B42318;--green:#1E7B4A}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--navy);font:16px/1.5 Inter,"Segoe UI",Roboto,Arial,sans-serif;padding:20px max(3vw,12px);max-width:1040px}
+h1{font-size:24px;margin:0 0 4px}
+.def{color:var(--grey);margin:0 0 14px}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.tabs button,.ctl button{font:600 14px Inter,Arial,sans-serif;border:2px solid var(--royal);background:#fff;color:var(--royal);border-radius:8px;padding:7px 12px;cursor:pointer}
+.tabs button.on{background:var(--royal);color:#fff}
+.ctl{display:flex;gap:8px;align-items:center;margin:10px 0}
+.ctl button:disabled{opacity:.4;cursor:default}
+.ctl .count{color:var(--grey);font-size:14px;margin-left:6px}
+svg{width:100%;height:auto;display:block;border:1px solid #E2E8F0;border-radius:12px}
+.cap{min-height:78px;background:var(--pale);border-left:4px solid var(--royal);padding:10px 14px;border-radius:6px;margin-top:10px}
+.cap .who{font-weight:700;color:var(--royal);text-transform:uppercase;font-size:12px;letter-spacing:.04em}
+.cap.bad{border-left-color:var(--red)} .cap.bad .who{color:var(--red)}
+.cap.good{border-left-color:var(--green)} .cap.good .who{color:var(--green)}
+.sum{margin-top:12px;color:var(--grey);font-size:14px}
+.note{font-size:13px;color:var(--grey);margin-top:16px}
+</style></head><body>
+<h1>Four ways to reach a server that is not on the internet</h1>
+<p class="def">A <strong>private server</strong> has an address (here 10.0.1.5) that only works inside the organisation's network. To reach it, you first get inside. Pick a route, then press <strong>Next</strong> to watch each step travel end to end.</p>
+<div class="tabs" id="tabs"></div>
+<svg id="s" viewBox="0 0 1000 500" role="img" aria-label="Network diagram"></svg>
+<div class="ctl"><button id="back">Back</button><button id="next">Next</button><button id="replay">Replay route</button><span class="count" id="count"></span></div>
+<div class="cap" id="cap"><div class="who" id="who"></div><div id="txt"></div></div>
+<div class="sum" id="sum"></div>
+<p class="note">Built for the Security Learning Hub, lessons 1.1 and 1.3. Product names are examples, not recommendations. Port numbers shown are the usual defaults.</p>
+<script>
+const NS="http://www.w3.org/2000/svg",S=document.getElementById('s');
+const C={navy:"#0B1F4B",royal:"#1F4FD8",grey:"#4A5568",light:"#EEF2FA",pale:"#F7F9FD",red:"#B42318",green:"#1E7B4A"};
+function el(t,a,p){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);(p||S).appendChild(e);return e}
+function txt(x,y,s,o={}){const e=el('text',Object.assign({x,y,'font-family':'Inter,Arial,sans-serif','font-size':o.size||15,fill:o.fill||C.navy,'font-weight':o.w||400,'text-anchor':o.a||'middle'},{}),o.p);e.textContent=s;return e}
+// fixed positions
+const P={user:[110,230],scan:[110,420],door:[470,230],broker:[300,95],server:[820,230],gap:[470,95]};
+const ROUTES=[
+ {name:"1. VPN",door:"VPN gateway",doorJob:"get inside",doorRed:true,user:"Your laptop",server:"Private server",port:"10.0.1.5 : 22",
+  sum:"VPN: one door faces the internet (the gateway). It must be patched within days and protected with phishing-resistant MFA.",
+  steps:[
+   {who:"Your laptop",t:"Opens an encrypted tunnel across the internet to the VPN gateway.",path:["user","door"],c:"royal",tunnel:true},
+   {who:"VPN gateway",t:"Checks your username, password and MFA. If they pass, your laptop is treated as if it were plugged in at the office.",hl:"door"},
+   {who:"Your laptop, inside the tunnel",t:"Connects to the private server at 10.0.1.5 on port 22 (SSH). The server only ever sees a connection from inside the network.",path:["user","door","server"],c:"royal",tunnel:true},
+   {who:"Attacker's scanner",t:"Knocks on every address on the internet. It finds the VPN gateway, because the gateway has to face the internet. This is the door CyberStrikeAI and HexStrike AI went after.",path:["scan","door"],c:"red",bad:true,hl:"door"}
+  ]},
+ {name:"2. Jump box",door:"Jump box (bastion)",doorJob:"get inside",doorRed:true,user:"Your laptop",server:"Private server",port:"10.0.1.5 : 22",
+  sum:"Jump box: one hardened server you hop through. Still a door, so it must be guarded, logged and patched.",
+  steps:[
+   {who:"Your laptop",t:"Logs in to the jump box, the one server that is allowed to be reached from outside.",path:["user","door"],c:"royal"},
+   {who:"Jump box",t:"Checks who you are and records the session. Only this box is allowed to talk to the private servers.",hl:"door"},
+   {who:"Jump box, on your behalf",t:"Hops to the private server at 10.0.1.5 on port 22. You are now working on it, through the jump box.",path:["door","server"],c:"royal"},
+   {who:"Attacker's scanner",t:"Finds the jump box's login door on the internet and starts guessing passwords. Strong MFA and patching are what stop it.",path:["scan","door"],c:"red",bad:true,hl:"door"}
+  ]},
+ {name:"3. Zero-trust access",door:null,user:"Your laptop",server:"Private server",port:"agent dials out",broker:true,
+  sum:"Zero-trust access: the server opens no inbound ports. It dials out, and a broker joins the calls after checking who you are. Examples: AWS Session Manager, Azure Bastion, Cloudflare Access, Tailscale.",
+  steps:[
+   {who:"Agent on the private server",t:"Dials OUT to the access broker and keeps the line open. Firewalls normally let outgoing calls through, so no inbound port is ever opened.",path:["server","gap","broker"],c:"green",good:true},
+   {who:"Your laptop",t:"Signs in to the broker with single sign-on (SSO) and MFA.",path:["user","broker"],c:"royal"},
+   {who:"Access broker",t:"Checks who you are, which device you are on, and what you are allowed to reach. Then it joins your call to the server's open line.",hl:"broker"},
+   {who:"Your laptop, through the broker",t:"Your session travels down the line the server already opened. You are on the server, but nothing on it ever accepted an incoming call.",path:["user","broker","gap","server"],c:"royal"},
+   {who:"Attacker's scanner",t:"Knocks on the organisation's wall. Nothing answers, because there is no open door to find. The broker is the vendor's door to defend, and your identity system becomes the key to protect hardest.",path:["scan","wall"],c:"red",blocked:true,good:true}
+  ]},
+ {name:"4. Apps only",door:"Web / app server",doorJob:"the public door",doorRed:true,user:"Customer",server:"Database",port:"5432 : never public",
+  sum:"Apps only: people never touch the database. The website is the one door that should face the internet; the database sits behind it.",
+  steps:[
+   {who:"Customer",t:"Loads the website on port 443 (HTTPS). This is the one door that should face the internet.",path:["user","door"],c:"royal"},
+   {who:"App server",t:"Asks the database for the customer's order over the private network, on port 5432. Only the app server is allowed to do this.",path:["door","server"],c:"royal"},
+   {who:"Attacker's scanner",t:"Tries the database port 5432 directly from the internet. The firewall blocks it: the database has no public address.",path:["scan","wall"],c:"red",blocked:true,good:true},
+   {who:"Attacker's scanner",t:"Can still reach the website, because it must be public. That is why the website and its app server get patched first and tested often.",path:["scan","door"],c:"red",bad:true,hl:"door"}
+  ]}
+];
+let r=0,i=-1,anim=null,tok=0;
+const tabs=document.getElementById('tabs');
+ROUTES.forEach((R,k)=>{const b=document.createElement('button');b.textContent=R.name;b.onclick=()=>{tok++;r=k;i=-1;draw();};tabs.appendChild(b)});
+function pt(n){if(n==='wall')return[452,420];return P[n]}
+function box(x,y,w,h,title,job,sub,stroke,fill,id){
+ const g=el('g',{id:id||''});el('rect',{x:x-w/2,y:y-h/2,width:w,height:h,rx:12,fill:fill||C.light,stroke:stroke||C.royal,'stroke-width':2.5},g);
+ let yy=y-h/2+24;if(job){txt(x,yy,job.toUpperCase(),{size:11,fill:C.royal,w:700,p:g});yy+=22}
+ txt(x,yy,title,{size:17,w:700,p:g});if(sub)txt(x,yy+21,sub,{size:13,fill:C.grey,p:g});return g}
+function draw(){
+ cancelAnimationFrame(anim);S.innerHTML='';
+ [...tabs.children].forEach((b,k)=>b.classList.toggle('on',k===r));
+ const R=ROUTES[r];
+ el('defs',{}).innerHTML='<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="'+C.grey+'"/></marker>';
+ el('rect',{x:0,y:0,width:470,height:500,fill:'#FFFFFF'});
+ el('rect',{x:470,y:0,width:530,height:500,fill:C.pale});
+ txt(20,28,'THE INTERNET',{a:'start',size:13,w:700,fill:C.grey});
+ txt(980,28,'PRIVATE NETWORK (inside the organisation)',{a:'end',size:13,w:700,fill:C.grey});
+ // wall
+ el('line',{x1:470,y1:0,x2:470,y2:500,stroke:C.navy,'stroke-width':6});
+ txt(480,488,'firewall: blocks incoming, allows outgoing',{a:'start',size:12,fill:C.navy,w:600});
+ el('g',{id:'trails'});
+ box(P.user[0],P.user[1],170,70,R.user,'start',null,C.grey,C.pale,'n-user');
+ box(P.scan[0],P.scan[1],170,70,"Attacker's scanner",'knocks on doors',null,C.red,'#FDECEA','n-scan');
+ if(R.door)box(P.door[0],P.door[1],190,86,R.door,R.doorJob,R.doorRed?'faces the internet':'',R.doorRed?C.red:C.green,C.light,'n-door');
+ if(R.broker){box(P.broker[0],P.broker[1],200,86,'Access broker','check and join','run by a vendor',C.green,C.light,'n-broker');
+   el('rect',{x:462,y:80,width:16,height:30,fill:'#FFFFFF',stroke:C.green,'stroke-width':2});
+   txt(560,70,'outgoing line only',{size:12,fill:C.green,w:600});}
+ box(P.server[0],P.server[1],210,86,R.server,'reach',R.port,C.royal,C.light,'n-server');
+ el('g',{id:'top'});
+ // replay finished steps as static trails
+ for(let k=0;k<=i-1;k++)staticTrail(R.steps[k]);
+ setUI();
+ if(i>=0)play(R.steps[i]);
+}
+function pts(s){return s.path?s.path.map(pt):null}
+function trailEl(p,s,dash){const tr=document.getElementById('trails');
+ const d='M'+p.map(q=>q.join(',')).join(' L');
+ if(s.tunnel)el('path',{d,fill:'none',stroke:C.royal,'stroke-opacity':.18,'stroke-width':18,'stroke-linecap':'round','stroke-linejoin':'round'},tr);
+ return el('path',{d,fill:'none',stroke:C[s.c],'stroke-width':3,'stroke-dasharray':dash||'none','stroke-linejoin':'round'},tr)}
+function staticTrail(s){const p=pts(s);if(p){trailEl(p,s,s.blocked?'6 6':'8 6');if(s.blocked)cross(p[p.length-1])}}
+function cross(q){const g=document.getElementById('top'),[x,y]=q;
+ el('line',{x1:x-12,y1:y-12,x2:x+12,y2:y+12,stroke:C.red,'stroke-width':4},g);el('line',{x1:x-12,y1:y+12,x2:x+12,y2:y-12,stroke:C.red,'stroke-width':4},g);
+ txt(x-18,y-20,'blocked',{a:'end',size:13,fill:C.red,w:700,p:g})}
+function highlight(n){const g=document.getElementById('n-'+n);if(!g)return;const rc=g.querySelector('rect');
+ rc.setAttribute('stroke-width',6)}
+function play(s){
+ const p=pts(s);if(s.hl)highlight(s.hl);if(!p)return;
+ const segs=[];let L=0;for(let k=1;k<p.length;k++){const d=Math.hypot(p[k][0]-p[k-1][0],p[k][1]-p[k-1][1]);segs.push(d);L+=d}
+ const tr=trailEl(p,s,null),len=tr.getTotalLength();tr.setAttribute('stroke-dasharray',len);tr.setAttribute('stroke-dashoffset',len);
+ const dot=el('circle',{r:9,fill:C[s.c],stroke:'#fff','stroke-width':2},document.getElementById('top'));
+ const T=Math.max(900,L*3.2),t0=performance.now();
+ (function f(now){const u=Math.min(1,(now-t0)/T),e=u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2,q=tr.getPointAtLength(e*len);
+  dot.setAttribute('cx',q.x);dot.setAttribute('cy',q.y);tr.setAttribute('stroke-dashoffset',len*(1-e));
+  if(u<1)anim=requestAnimationFrame(f);else{dot.remove();if(s.blocked){tr.setAttribute('stroke-dasharray','6 6');cross(p[p.length-1])}else if(s.hl)highlight(s.hl)}})(t0);
+}
+function setUI(){const R=ROUTES[r],n=R.steps.length,cap=document.getElementById('cap');
+ document.getElementById('back').disabled=i<0;document.getElementById('next').disabled=i>=n-1;
+ document.getElementById('count').textContent=i<0?'Press Next to start':'Step '+(i+1)+' of '+n;
+ cap.className='cap';
+ if(i<0){document.getElementById('who').textContent='Route '+R.name;document.getElementById('txt').textContent='Nothing has happened yet. Press Next.'}
+ else{const s=R.steps[i];document.getElementById('who').textContent=s.who;document.getElementById('txt').textContent=s.t;if(s.bad)cap.classList.add('bad');else if(s.good)cap.classList.add('good')}
+ document.getElementById('sum').textContent=i>=n-1?R.sum:'';}
+document.getElementById('next').onclick=()=>{tok++;if(i<ROUTES[r].steps.length-1){i++;draw()}};
+document.getElementById('back').onclick=()=>{tok++;if(i>=0){i--;draw()}};
+document.getElementById('replay').onclick=()=>{const my=++tok;i=-1;draw();let k=0;const n=ROUTES[r].steps.length;const go=()=>{if(my!==tok)return;if(k<n){i=k++;draw();setTimeout(go,3600)}};setTimeout(go,300)};
+draw();
+</script></body></html>
